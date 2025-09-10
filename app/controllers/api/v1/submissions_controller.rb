@@ -1,10 +1,9 @@
 class Api::V1::SubmissionsController < ApplicationController
   before_action :set_current_university
   before_action :set_course_and_assignment, except: [:my_submissions]
+  before_action :authenticate_user!
   load_and_authorize_resource :assignment, except: [:my_submissions]
   load_and_authorize_resource :submission, through: :assignment, except: [:my_submissions]
-  
-  # Authorize the my_submissions action at controller level
   authorize_resource class: false, only: [:my_submissions]
 
   def index

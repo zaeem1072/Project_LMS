@@ -4,12 +4,7 @@ class Api::V1::CoursesController < ApplicationController
   
   
   def index
-    university_id = current_user&.university_id
-    if university_id
-      @courses = Course.accessible_by(current_ability).where(university_id: university_id)
-    else
-      @courses = Course.none
-    end
+    @courses = Course.accessible_by(current_ability)
     render json: @courses, status: :ok
   end
 
@@ -19,7 +14,9 @@ class Api::V1::CoursesController < ApplicationController
   end
 
   def create
+    @course = Course.new(course_params)
     @course.user = current_user
+    @course.university_id = current_user.university_id
     
     if @course.save
       render json: @course, status: :created
@@ -44,6 +41,6 @@ class Api::V1::CoursesController < ApplicationController
   private
 
   def course_params
-    params.require(:course).permit(:title, :description, :syllabus, files: [], syllabus_file: nil)
+    params.require(:course).permit(:title, :description, :syllabus, :university_id, files: [], syllabus_file: nil)
   end
 end

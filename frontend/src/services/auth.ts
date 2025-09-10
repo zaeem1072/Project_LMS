@@ -4,14 +4,18 @@ export const authService = {
 
   login: async (email: string, password: string) => {
     try {
-      const response = await api.post('/users/sign_in', {
+      const response = await api.post('/login', {
         user: { email, password }
       });
 
-      if (response.data.user) {
+      // console.log(response)
+
+      const token = response.headers?.authorization?.replace('Bearer ', '') || '';
+
+      if (response.data?.data?.email) {
         localStorage.setItem('isAuthenticated', 'true')
-        localStorage.setItem('userRole', response.data.user.role || '')
-        localStorage.setItem('token', response.data.token || '')
+        localStorage.setItem('userRole', response.data.data.role || '')
+        localStorage.setItem('token', token || '')
       }
 
       const { role, email: userEmail } = response.data.user;
@@ -33,14 +37,18 @@ export const authService = {
 
   register: async (email: string, password: string, role: string) => {
     try {
-      const response = await api.post('/users', {
+      const response = await api.post('/signup', {
         user: { email, password, password_confirmation: password, role }
       });
 
-      if (response.data.user) {
+      // console.log(response)
+      // console.log(response.headers?.authorization)
+      const token = response.headers?.authorization?.replace('Bearer ', '') || '';
+
+      if (response.data?.data?.email) {
         localStorage.setItem('isAuthenticated', 'true')
-        localStorage.setItem('userRole', response.data.user.role || '')
-        localStorage.setItem('token', response.data.token || '')
+        localStorage.setItem('userRole', response.data.data.role || '')
+        localStorage.setItem('token', token || '')
       }
 
       return { success: true };
@@ -55,7 +63,7 @@ export const authService = {
 
   logout: async () => {
     try {
-      await api.delete('/users/sign_out');
+      await api.delete('/logout');
 
       localStorage.removeItem('isAuthenticated');
       localStorage.removeItem('userRole');

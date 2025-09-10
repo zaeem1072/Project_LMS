@@ -4,6 +4,7 @@ import "reactjs-popup/dist/index.css";
 import { colors, gradients, commonStyles, borderRadius, typography } from "../../styles/constants";
 import { useToastContext } from "../../contexts/ToastContext";
 import FileUpload from "../common/FileUpload";
+import { api } from "../../services/api";
 
 interface Course {
   id: number;
@@ -11,9 +12,6 @@ interface Course {
   description: string;
   syllabus: string;
 }
-
-const base_url = "http://localhost:3000/api/v1";
-
 
 function Courses() {
   const [courses, setCourses] = useState<Course[]>([]);
@@ -40,34 +38,12 @@ function Courses() {
 
   useEffect(() => {
     const fetchCourses = async () => {
-      const token = localStorage.getItem("token");
-      if (!token) {
-        setError("No auth token found");
-        setLoading(false);
-        return;
-      }
-
       try {
-        const response = await fetch(`${base_url}/courses`, {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        if (!response.ok) {
-          const errorText = await response.text();
-          console.error("Courses fetch error:", response.status, errorText);
-          throw new Error(`Failed to fetch courses: ${response.status} ${response.statusText}`);
-        }
-
-        const data = await response.json();
-        setCourses(data);
+        const response = await api.get('/api/v1/courses');
+        setCourses(response.data);
       } catch (err: any) {
         console.error("Error fetching courses:", err);
-        setError(`Failed to load courses: ${err.message}`);
+        setError(`Failed to load courses: ${err.response?.data?.error || err.message}`);
       } finally {
         setLoading(false);
       }
@@ -77,12 +53,6 @@ function Courses() {
   }, []);
 
   const createCourse = async () => {
-    const token = localStorage.getItem("token");
-    if (!token) {
-      showError("No auth token found", "Authentication Error");
-      return;
-    }
-
     setCreating(true);
     try {
       // Create FormData for file upload
@@ -101,22 +71,13 @@ function Courses() {
         formData.append('course[syllabus_file]', syllabusFile[0]);
       }
       
-      const response = await fetch(`${base_url}/courses`, {
-        method: "POST",
+      const response = await api.post('/api/v1/courses', formData, {
         headers: {
-          Accept: "application/json",
-          Authorization: `Bearer ${token}`,
-          // Don't set Content-Type for FormData
+          'Content-Type': 'multipart/form-data',
         },
-        body: formData,
       });
 
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`Failed to create course: ${response.status}`);
-      }
-
-      const data: Course = await response.json();
+      const data: Course = response.data;
 
       setCourses([...courses, data]);
       setNewCourse({ title: "", description: "", syllabus: "" });
@@ -125,7 +86,7 @@ function Courses() {
       showSuccess("Course created successfully!", "Success");
     } catch (err: any) {
       console.error("Create course error:", err);
-      showError(`Failed to create course: ${err.message}`, "Creation Failed");
+      showError(`Failed to create course: ${err.response?.data?.error || err.message}`, "Creation Failed");
     } finally {
       setCreating(false);
     }

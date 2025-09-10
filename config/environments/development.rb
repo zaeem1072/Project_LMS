@@ -73,8 +73,8 @@ Rails.application.configure do
   config.action_mailer.default_url_options = { host: 'localhost', port: 3000 }
 
   # Allow subdomain routing for multi-tenancy
-  config.hosts << "lms.test"
-  config.hosts << /.*\.lms\.test/
+  # config.hosts << "lms.test"
+  # config.hosts << /.*\.lms\.test/
   
   # Allow localhost subdomains for development
   config.hosts << /.*\.localhost/

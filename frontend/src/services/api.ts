@@ -7,6 +7,8 @@ const createApiInstance = () => {
   if (hostname.includes('.lvh.me')) {
     const subdomain = hostname.split('.')[0];
     baseURL = `http://${subdomain}.lvh.me:3000`;
+  } else if (hostname === 'localhost' || hostname === '127.0.0.1') {
+    baseURL = 'http://localhost:3000';
   }
 
   const api = axios.create({
@@ -37,9 +39,8 @@ const createApiInstance = () => {
     (response) => response,
     (error) => {
       if (error.response?.status === 401) {
-        // Don't auto-redirect for login/signup endpoints - let them handle their own errors
-        const isAuthEndpoint = error.config?.url?.includes('/users/sign_in') || 
-                              error.config?.url?.includes('/users/sign_up') ||
+        const isAuthEndpoint = error.config?.url?.includes('/login') || 
+                              error.config?.url?.includes('/signup') ||
                               error.config?.url?.includes('/users');
         
         if (!isAuthEndpoint) {

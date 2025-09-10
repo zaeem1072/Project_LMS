@@ -5,6 +5,7 @@ import { colors, gradients, commonStyles, borderRadius, typography } from "../..
 import { useToastContext } from "../../contexts/ToastContext";
 // import LoadingState from "../common/LoadingState";
 import FileUpload from "../common/FileUpload";
+import { api } from "../../services/api";
 
 interface Assignment {
     id: number;
@@ -14,7 +15,6 @@ interface Assignment {
     course_id: number;
 }
 
-const base_url = "http://localhost:3000/api/v1";
 
 function Assignments() {
     const [assignments, setAssignments] = useState<Assignment[]>([]);
@@ -43,53 +43,19 @@ function Assignments() {
     
     useEffect(() => {
         const fetchAssignmentsAndCourses = async () => {
-            const token = localStorage.getItem("token");
-            if (!token) {
-                setError("No auth token found");
-                setLoading(false);
-                return;
-            }
-
             try {
-                const assignmentsResponse = await fetch(`${base_url}/assignments/all_assignments`, {
-                    method: "GET",
-                    headers: {
-                        "Content-Type": "application/json",
-                        Accept: "application/json",
-                        Authorization: `Bearer ${token}`,
-                    },
-                });
+                const assignmentsResponse = await api.get('/api/v1/assignments/all_assignments');
+                setAssignments(assignmentsResponse.data);
 
-                if (!assignmentsResponse.ok) {
-                    const errorText = await assignmentsResponse.text();
-                    throw new Error(`Failed to fetch assignments: ${assignmentsResponse.status} ${errorText}`);
-                }
-
-                const assignmentsData = await assignmentsResponse.json();
-                setAssignments(assignmentsData);
-
-                const coursesResponse = await fetch(`${base_url}/courses`, {
-                    method: "GET",
-                    headers: {
-                        "Content-Type": "application/json",
-                        Accept: "application/json",
-                        Authorization: `Bearer ${token}`,
-                    },
-                });
-
-                if (!coursesResponse.ok) {
-                    const errorText = await coursesResponse.text();
-                    throw new Error(`Failed to fetch courses: ${coursesResponse.status} ${errorText}`);
-                }
-
-                const coursesData = await coursesResponse.json();
+                const coursesResponse = await api.get('/api/v1/courses');
+                const coursesData = coursesResponse.data;
                 setCourses(coursesData);
 
                 if (coursesData.length > 0) {
                     setNewAssignment((prev) => ({ ...prev, course_id: coursesData[0].id }));
                 }
             } catch (err: any) {
-                setError(`Failed to load assignments: ${err.message}`);
+                setError(`Failed to load assignments: ${err.response?.data?.error || err.message}`);
             } finally {
                 setLoading(false);
             }
@@ -99,12 +65,6 @@ function Assignments() {
     }, []);
 
     const createAssignment = async () => {
-        const token = localStorage.getItem("token");
-        if (!token) {
-            showError("No auth token found", "Authentication Error");
-            return;
-        }
-
         try {
             const formData = new FormData();
             formData.append('assignment[title]', newAssignment.title);
@@ -119,21 +79,13 @@ function Assignments() {
                 formData.append('assignment[instruction_file]', instructionFile[0]);
             }
 
-            const response = await fetch(`${base_url}/courses/${newAssignment.course_id}/assignments`, {
-                method: "POST",
+            const response = await api.post(`/api/v1/courses/${newAssignment.course_id}/assignments`, formData, {
                 headers: {
-                    Accept: "application/json",
-                    Authorization: `Bearer ${token}`,
+                    'Content-Type': 'multipart/form-data',
                 },
-                body: formData,
             });
 
-            if (!response.ok) {
-                const errorText = await response.text();
-                throw new Error(`Failed to create assignment: ${response.status}`);
-            }
-
-            const data: Assignment = await response.json();
+            const data: Assignment = response.data;
             const assignmentWithCourse = {
                 ...data,
                 course_title: courses.find(course => course.id === data.course_id)?.title || 'Unknown Course'
@@ -152,17 +104,11 @@ function Assignments() {
             showSuccess("Assignment created successfully!", "Success");
         } catch (err: any) {
             console.error("Create assignment error:", err);
-            showError("Failed to create assignment: " + err.message, "Creation Failed");
+            showError(`Failed to create assignment: ${err.response?.data?.error || err.message}`, "Creation Failed");
         }
     };
 
     const updateAssignment = async (assignmentId: number, updatedData: any) => {
-        const token = localStorage.getItem("token");
-        if (!token) {
-            showError("No auth token found", "Authentication Error");
-            return;
-        }
-
         const assignment = assignments.find(a => a.id === assignmentId);
         if (!assignment) {
             showError("Assignment not found", "Error");
@@ -170,36 +116,20 @@ function Assignments() {
         }
 
         try {
-            const response = await fetch(`${base_url}/courses/${assignment.course_id}/assignments/${assignmentId}`, {
-                method: "PUT",
-                headers: {
-                    "Content-Type": "application/json",
-                    Accept: "application/json",
-                    Authorization: `Bearer ${token}`,
-                },
-                body: JSON.stringify({ assignment: updatedData }),
+            const response = await api.put(`/api/v1/courses/${assignment.course_id}/assignments/${assignmentId}`, {
+                assignment: updatedData
             });
 
-            if (!response.ok) {
-                throw new Error("Failed to update assignment");
-            }
-
-            const data: Assignment = await response.json();
+            const data: Assignment = response.data;
             setAssignments(assignments.map((a) => (a.id === assignmentId ? { ...data, course_title: a.course_title } : a)));
 
             showSuccess("Assignment updated successfully!", "Success");
         } catch (err: any) {
-            showError("Failed to update assignment: " + err.message, "Update Failed");
+            showError(`Failed to update assignment: ${err.response?.data?.error || err.message}`, "Update Failed");
         }
     };
 
     const deleteAssignment = async (assignmentId: number) => {
-        const token = localStorage.getItem("token");
-        if (!token) {
-            alert("No auth token found");
-            return;
-        }
-
         const assignment = assignments.find(a => a.id === assignmentId);
         if (!assignment) {
             alert("Assignment not found");
@@ -211,23 +141,12 @@ function Assignments() {
         }
 
         try {
-            const response = await fetch(`${base_url}/courses/${assignment.course_id}/assignments/${assignmentId}`, {
-                method: "DELETE",
-                headers: {
-                    "Content-Type": "application/json",
-                    Accept: "application/json",
-                    Authorization: `Bearer ${token}`,
-                },
-            });
-
-            if (!response.ok) {
-                throw new Error("Failed to delete assignment");
-            }
+            await api.delete(`/api/v1/courses/${assignment.course_id}/assignments/${assignmentId}`);
 
             setAssignments(assignments.filter((a) => a.id !== assignmentId));
             alert("Assignment deleted successfully!");
         } catch (err: any) {
-            alert("Failed to delete assignment: " + err.message);
+            alert(`Failed to delete assignment: ${err.response?.data?.error || err.message}`);
         }
     };
 

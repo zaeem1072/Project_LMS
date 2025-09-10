@@ -13,9 +13,8 @@ export const userService = {
   getUsers: async (): Promise<{ success: boolean; users?: User[]; error?: string }> => {
     try {
       const response = await api.get('/api/v1/users');
-      console.log('👥 USERS_RESPONSE:', response.data);
+      console.log('USERS_RESPONSE:', response.data);
       
-      // Handle both old and new response formats
       const users = response.data.users || response.data;
       return { success: true, users: users };
     } catch (error: any) {

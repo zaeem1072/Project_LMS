@@ -1,4 +1,3 @@
-require_relative '../services/jwt_service'
 class ApplicationController < ActionController::Base
   protect_from_forgery with: :null_session
   respond_to :json
@@ -6,25 +5,17 @@ class ApplicationController < ActionController::Base
   before_action :set_current_university
   before_action :configure_permitted_parameters, if: :devise_controller?
   before_action :authenticate_request, if: -> { request.path.start_with?('/api/') }
-  
-  def respond_with(resource, _opts = {})
-    if request.format.json? || request.content_type == 'application/json'
-      if resource.persisted?
-        render json: { 
-          success: true, 
-          message: 'Success',
-          user: {
-            id: resource.id,
-            email: resource.email,
-            role: resource.role,
-            created_at: resource.created_at
-          }
-        }
-      else
-        render json: { success: false, errors: resource.errors.full_messages }, status: :unprocessable_entity
-      end
+
+  def respond_with(current_user, _opts = {})
+    if resource.persisted?
+      render json: {
+        status: {code: 200, message: 'Signed up successfully.'},
+        data: UserSerializer.new(current_user).serializable_hash[:data][:attributes]
+      }
     else
-      super
+      render json: {
+        status: {message: "User couldn't be created successfully. #{current_user.errors.full_messages.to_sentence}"}
+      }, status: :unprocessable_entity
     end
   end
 
@@ -46,10 +37,9 @@ class ApplicationController < ActionController::Base
       end
     end
     
+    # Set the current university based on subdomain
     if subdomain.present? && subdomain != 'www'
       @current_university = University.find_by(subdomain: subdomain)
-    else
-      Rails.logger.warn "Tenat Not found"
     end
   end
 
@@ -62,23 +52,6 @@ class ApplicationController < ActionController::Base
   def configure_permitted_parameters
     devise_parameter_sanitizer.permit(:sign_up, keys: [:email, :password, :password_confirmation, :role])
     devise_parameter_sanitizer.permit(:sign_in, keys: [:email, :password])
-  end
-
-  def authenticate_request
-    header = request.headers['Authorization']
-    header = header.split(' ').last if header
-    begin
-      @decoded = JwtService.decode(header)
-      if @decoded
-        @current_user = User.find(@decoded[:user_id])
-      else
-        render json: { errors: 'Unauthorized' }, status: :unauthorized
-      end
-    rescue ActiveRecord::RecordNotFound => e
-      render json: { errors: 'Unauthorized' }, status: :unauthorized
-    rescue JWT::DecodeError => e
-      render json: { errors: 'Unauthorized' }, status: :unauthorized
-    end
   end
 
   def current_user
@@ -101,5 +74,28 @@ class ApplicationController < ActionController::Base
 
   def current_ability
     @current_ability ||= ::Ability.new(current_user)
+  end
+
+  def authenticate_request
+    if request.headers['Authorization'].present?
+      token = request.headers['Authorization'].split(' ').last
+      puts token
+      begin
+        jwt_secret = "9a3fe590768e97beb8da973cd921be67e52eb330cd8daf241e8eb99f927163c1c0d09079e59c8eee74c54eab4127edbfa76a996abc8cc4f8dd6ba2a938dc789c"
+        # puts Rails.application.credentials.jwt_secret_key!
+        jwt_payload = JWT.decode(token, jwt_secret).first
+        @current_user = User.find(jwt_payload['sub'])
+        Rails.logger.info "JWT Auth Success: User #{@current_user.id} authenticated"
+      rescue JWT::DecodeError => e
+        Rails.logger.error "JWT Decode Error: #{e.message}"
+        @current_user = nil
+      rescue ActiveRecord::RecordNotFound => e
+        Rails.logger.error "User not found: #{e.message}"
+        @current_user = nil
+      end
+    else
+      Rails.logger.info "No Authorization header present"
+      @current_user = nil
+    end
   end
 end

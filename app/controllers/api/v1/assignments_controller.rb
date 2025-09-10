@@ -1,6 +1,7 @@
 class Api::V1::AssignmentsController < ApplicationController
   before_action :set_current_university
   before_action :set_course, except: [:my_assignments, :all_assignments]
+  before_action :authenticate_user!
   load_and_authorize_resource :course, except: [:my_assignments, :all_assignments]
   load_and_authorize_resource :assignment, through: :course, except: [:my_assignments, :all_assignments]
   authorize_resource class: false, only: [:my_assignments, :all_assignments]
@@ -18,7 +19,8 @@ class Api::V1::AssignmentsController < ApplicationController
   end
 
   def create
-    # byebug
+    @assignment.user = current_user
+    @assignment.university_id = current_user.university_id
 
     if @assignment.save
       render json: @assignment, status: :created
@@ -66,6 +68,6 @@ class Api::V1::AssignmentsController < ApplicationController
   end
 
   def assignment_params
-    params.require(:assignment).permit(:title, :description, :due_date, files: [], instruction_file: nil)
+    params.require(:assignment).permit(:title, :description, :due_date, :university_id, files: [], instruction_file: nil)
   end
 end

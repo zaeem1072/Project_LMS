@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import Popup from "reactjs-popup";
 import { colors, gradients, commonStyles, borderRadius, typography } from "../../styles/constants";
+import { api } from "../../services/api";
 // import "reactjs-popup/dist/index.css";
 
 interface Course {
@@ -9,8 +10,6 @@ interface Course {
   description: string;
   syllabus: string;
 }
-
-const base_url = "http://localhost:3000/api/v1";
 
 function Courses() {
   const [courses, setCourses] = useState<Course[]>([]);
@@ -22,38 +21,14 @@ function Courses() {
 
   useEffect(() => {
     const fetchCourses = async () => {
-      const token = localStorage.getItem("token");
-      if (!token) {
-        setError("No auth token found");
-        setLoading(false);
-        return;
-      }
-
       try {
-        const response = await fetch(`${base_url}/courses`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: "application/json",
-            "Content-Type": "application/json",
-          },
-        });
+        const response = await api.get('/api/v1/courses');
+        setCourses(response.data);
 
-        if (!response.ok) throw new Error("Failed to fetch courses");
-        const data = await response.json();
-        setCourses(data);
-
-        const enrolledRes = await fetch(`${base_url}/enrollments`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: "application/json",
-          },
-        });
-
-        if (!enrolledRes.ok) throw new Error("Failed to fetch enrollments");
-        const enrolledData = await enrolledRes.json();
-        setEnrolledIds(enrolledData.map((enrollment: any) => enrollment.course_id));
+        const enrolledRes = await api.get('/api/v1/enrollments');
+        setEnrolledIds(enrolledRes.data.map((enrollment: any) => enrollment.course_id));
       } catch (err: any) {
-        setError(err.message);
+        setError(err.response?.data?.error || err.message || "Failed to fetch courses");
       } finally {
         setLoading(false);
       }
@@ -68,32 +43,17 @@ function Courses() {
       return;
     }
 
-    const token = localStorage.getItem("token");
-    if (!token) {
-      alert("No auth token found");
-      return;
-    }
-
     try {
-      const res = await fetch(`${base_url}/courses/${courseId}/enrollments`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: "application/json",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({}),
-      });
-
-      const data = await res.json();
-      if (res.ok) {
+      const res = await api.post(`/api/v1/courses/${courseId}/enrollments`, {});
+      
+      if (res.status === 201) {
         alert("Enrolled successfully!");
         setEnrolledIds((prev) => [...prev, courseId]);
       } else {
-        throw new Error(data.error || "Failed to enroll in course");
+        throw new Error(res.data?.error || "Failed to enroll in course");
       }
     } catch (err: any) {
-      alert(err.message);
+      alert(err.response?.data?.error || err.message || "Failed to enroll in course");
     }
   };
 

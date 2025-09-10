@@ -111,6 +111,8 @@ GEM
     jbuilder (2.13.0)
       actionview (>= 5.0.0)
       activesupport (>= 5.0.0)
+    jsonapi-serializer (2.2.0)
+      activesupport (>= 4.2)
     jwt (2.10.2)
       base64
     listen (3.9.0)
@@ -266,8 +268,9 @@ DEPENDENCIES
   cancancan (~> 3.5)
   capybara (>= 3.26)
   devise (~> 4.9.2)
-  devise-jwt (~> 0.11.0)
+  devise-jwt
   jbuilder (~> 2.7)
+  jsonapi-serializer
   jwt
   listen (~> 3.3)
   mysql2 (>= 0.5)

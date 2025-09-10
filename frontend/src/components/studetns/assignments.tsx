@@ -4,6 +4,7 @@ import "reactjs-popup/dist/index.css";
 import { colors, gradients, commonStyles, borderRadius, typography } from "../../styles/constants";
 import { useToastContext } from "../../contexts/ToastContext";
 import FileUpload from "../common/FileUpload";
+import { api } from "../../services/api";
 
 interface Assignment {
   id: number;
@@ -20,7 +21,6 @@ interface Submission {
   created_at: string;
 }
 
-const base_url = "http://localhost:3000/api/v1";
 
 export default function StudentAssignments() {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
@@ -35,39 +35,17 @@ export default function StudentAssignments() {
 
   useEffect(() => {
     const fetchAssignments = async () => {
-      const token = localStorage.getItem("token");
-      if (!token) {
-        setError("No auth token found");
-        setLoading(false);
-        return;
-      }
-
       try {
         console.log("Fetching student assignments...");
         
-        const assignmentsRes = await fetch(`${base_url}/assignments/my_assignments`, {
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        if (!assignmentsRes.ok) {
-          const errorText = await assignmentsRes.text();
-          console.error("Assignments fetch failed:", assignmentsRes.status, errorText);
-          throw new Error(`Failed to fetch assignments: ${assignmentsRes.status}`);
-        }
-
-        const assignments = await assignmentsRes.json();
-        // console.log("Assignments fetched:", assignments);
-        // console.log("Total assignments found:", assignments.length);
+        const assignmentsRes = await api.get('/api/v1/assignments/my_assignments');
+        const assignments = assignmentsRes.data;
         
         setAssignments(assignments);
         await fetchSubmissionsFromDB();
       } catch (err: any) {
-        // console.error("Error in fetchAssignments:", err);
-        setError(err.message);
+        console.error("Error in fetchAssignments:", err);
+        setError(`Failed to load assignments: ${err.response?.data?.error || err.message}`);
       } finally {
         setLoading(false);
       }
@@ -77,33 +55,13 @@ export default function StudentAssignments() {
   }, []);
 
   const fetchSubmissionsFromDB = async () => {
-    const token = localStorage.getItem("token");
-    if (!token) return;
-
     try {
       console.log("Fetching submissions from database...");
       
-      const response = await fetch(`${base_url}/submissions/my_submissions`, {
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      // console.log("Submissions fetch response status:", response.status);
-
-      if (response.ok) {
-        const submissionsData = await response.json();
-        // console.log("Submissions from database:", submissionsData);
-        // console.log("Number of submissions:", submissionsData.length);
-        setSubmissions(submissionsData);
-      } else {
-        const errorText = await response.text();
-        console.error("Failed to fetch submissions:", response.status, errorText);
-        // console.log("Trying alternative approach to fetch submissions...");
-        await fetchSubmissionsAlternative();
-      }
+      const response = await api.get('/api/v1/submissions/my_submissions');
+      const submissionsData = response.data;
+      
+      setSubmissions(submissionsData);
     } catch (err) {
       console.error("Error fetching submissions:", err);
       await fetchSubmissionsAlternative();

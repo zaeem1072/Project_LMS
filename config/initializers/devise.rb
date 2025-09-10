@@ -14,7 +14,7 @@ Devise.setup do |config|
   # confirmation, reset password and unlock tokens in the database.
   # Devise will use the `secret_key_base` as its `secret_key`
   # by default. You can change it below and use your own secret key.
-  # config.secret_key = '06be24968386b28cd826e52b30432e5d9c36b069d2289abc447297d63f5e4e8d5d05d7056740f7b6f56b6ab27c53d03ab855c69c20dfc82904facfbd8e16aff3'
+  config.secret_key = '9a3fe590768e97beb8da973cd921be67e52eb330cd8daf241e8eb99f927163c1c0d09079e59c8eee74c54eab4127edbfa76a996abc8cc4f8dd6ba2a938dc789c'
 
   # ==> Controller configuration
   # Configure the parent class to the devise controllers.
@@ -125,6 +125,7 @@ Devise.setup do |config|
   # a value of 20 is already extremely slow: approx. 60 seconds for 1 calculation).
   config.stretches = Rails.env.test? ? 1 : 12
 
+  config.navigational_formats = []
   # Set up a pepper to generate the hashed password.
   # config.pepper = '94d1709faee0a2a3f857078f869f46532112efbbef83cfd362a84e0d7ca053f2c944edf94352fa53c2c03e8df6e46ab3a7507c63150195bb96127448467635e1'
 
@@ -281,6 +282,16 @@ Devise.setup do |config|
   #   manager.intercept_401 = false
   #   manager.default_strategies(scope: :user).unshift :some_external_strategy
   # end
+  config.jwt do |jwt|
+    jwt.secret = "9a3fe590768e97beb8da973cd921be67e52eb330cd8daf241e8eb99f927163c1c0d09079e59c8eee74c54eab4127edbfa76a996abc8cc4f8dd6ba2a938dc789c"
+    jwt.dispatch_requests = [
+      ['POST', %r{^/login$}]
+    ]
+    jwt.revocation_requests = [
+      ['DELETE', %r{^/logout$}]
+    ]
+    jwt.expiration_time = 24.hours.to_i
+  end
 
   # ==> Mountable engine configurations
   # When using Devise inside an engine, let's call it `MyEngine`, and this engine

@@ -1,49 +1,40 @@
-require_relative '../../services/jwt_service'
 class Users::SessionsController < Devise::SessionsController
   protect_from_forgery with: :null_session, if: -> { request.format.json? }
-  
 
-  def destroy
-    if request.format.json?
-      header = request.headers['Authorization']
-      token = header.split(' ').last if header
-      JwtService.blacklist_token(token) if token
-      render json: {
-        success: true,
-        message: 'Signed out successfully'
+  private
+  def respond_with(current_user, _opts = {})
+    render json: {
+      status: { 
+        code: 200,
+        message: 'Logged in successfully.',
+        data: { user: UserSerializer.new(current_user).serializable_hash[:data][:attributes] }
       }
-    else
-      super
-    end
+    }, status: :ok
   end
 
-  def create
-    self.resource = warden.authenticate!(auth_options)
-    if request.format.json? && !validate_university_subdomain(resource)
-      sign_out(resource)
-      return
+  def respond_to_on_destroy
+    if request.headers['Authorization'].present?
+      token = request.headers['Authorization'].split(' ').last
+      begin
+        jwt_secret = "9a3fe590768e97beb8da973cd921be67e52eb330cd8daf241e8eb99f927163c1c0d09079e59c8eee74c54eab4127edbfa76a996abc8cc4f8dd6ba2a938dc789c"
+        # puts Rails.application.credentials.jwt_secret_key!
+        jwt_payload = JWT.decode(token, jwt_secret).first
+        current_user = User.find(jwt_payload['sub'])
+      rescue JWT::DecodeError
+        return render json: { status: 401, message: 'Invalid token or session expired' }, status: :unauthorized
+      end
     end
-    
-    set_flash_message!(:notice, :signed_in)
-    sign_in(resource_name, resource)
-    
-    if request.format.json?
-      token = JwtService.encode(user_id: resource.id)
+
+    if current_user
       render json: {
-        success: true,
-        message: 'Signed in successfully',
-        token: token,
-        user: {
-          id: resource.id,
-          email: resource.email,
-          role: resource.role,
-          university_id: resource.university_id,
-          created_at: resource.created_at
-        }
-      }
+        status: 200,
+        message: 'Logged out successfully.'
+      }, status: :ok
     else
-      yield resource if block_given?
-      respond_with resource, location: after_sign_in_path_for(resource)
+      render json: {
+        status: 401,
+        message: "Couldn't find an active session."
+      }, status: :unauthorized
     end
   end
 
@@ -52,8 +43,9 @@ class Users::SessionsController < Devise::SessionsController
   def validate_university_subdomain(user)
     current_subdomain = get_current_subdomain
     return true unless current_subdomain
+
     user_subdomain = user.university&.subdomain
-    
+
     if user_subdomain != current_subdomain
       user_university_name = user.university&.name || 'Unknown'
       current_university_name = University.find_by(subdomain: current_subdomain)&.name || current_subdomain.capitalize
@@ -69,7 +61,7 @@ class Users::SessionsController < Devise::SessionsController
       
       return false
     end
-    
+
     true
   end
 
@@ -77,7 +69,7 @@ class Users::SessionsController < Devise::SessionsController
     subdomain = request.headers['X-Tenant-Subdomain']
     return subdomain if subdomain.present?
     return request.subdomain if request.subdomain.present?
-    
+
     origin = request.headers['Origin']
     if origin&.include?('.lvh.me')
       return URI.parse(origin).host.split('.').first
@@ -85,3 +77,4 @@ class Users::SessionsController < Devise::SessionsController
     nil
   end
 end
+

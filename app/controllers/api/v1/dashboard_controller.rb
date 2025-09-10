@@ -18,10 +18,10 @@ class Api::V1::DashboardController < ApplicationController
     recent_submissions = Submission.joins(:assignment)
                                   .where(assignments: { course_id: course_ids })
                                   .order(created_at: :desc)
-                                  .limit(5).includes(:user, assignment: :course)
+                                  .limit(4).includes(:user, assignment: :course)
                                   
     recent_enrollments = enrollments.order(created_at: :desc)
-                                   .limit(5)
+                                   .limit(2)
                                    .includes(:user, :course)
 
     stats = {
